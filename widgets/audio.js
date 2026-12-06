@@ -1,8 +1,8 @@
 // Buttons that speak, play or listen: pronunciation, read-aloud, speed, and the microphone.
 
-import * as speech from '../speech.js?v=8942a1287a';
-import { store } from '../state.js?v=8942a1287a';
-import { h, icon, put, toast } from '../dom.js?v=8942a1287a';
+import * as speech from '../speech.js?v=0167a0022a';
+import { store } from '../state.js?v=0167a0022a';
+import { h, icon, put, toast } from '../dom.js?v=0167a0022a';
 
 export const SLOW_RATE = 0.7;
 const RATES = [0.8, 1, 1.2];

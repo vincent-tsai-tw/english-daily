@@ -6,3 +6,5 @@ let handler = async () => {};
 export const onRoute = (fn) => { handler = fn; };
 export const rerender = () => handler();
 export const go = (hash) => { location.hash = hash; };
+// Replace the current address without a history entry (a page that only forwards elsewhere).
+export const redirect = (hash) => { location.replace(hash); };

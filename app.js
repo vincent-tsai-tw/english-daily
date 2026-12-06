@@ -4,45 +4,49 @@
 // syncs to that learner's file in a secret gist (sync.js), which the daily lesson generator reads.
 // This file only wires the pieces together: routes, shell events and boot.
 
-import * as speech from './speech.js?v=8942a1287a';
-import { store, library, syncer } from './state.js?v=8942a1287a';
-import { $, put, toast, hideSheet } from './dom.js?v=8942a1287a';
-import { Router, hashParts } from './router.js?v=8942a1287a';
-import { onRoute } from './nav.js?v=8942a1287a';
-import { PULL_EVERY_MS } from './sync.js?v=8942a1287a';
-import { LoadError } from './net.js?v=8942a1287a';
-import { profilePage, welcomePage, errorBox, setQuiet, paintQuiet, updateBadge, paintSyncLine, paintTodo, paintBell, openUpdates } from './pages/shell.js?v=8942a1287a';
-import { homePage } from './pages/home.js?v=8942a1287a';
-import { sectionPage, challengePage } from './pages/lesson.js?v=8942a1287a';
-import { reviewPage } from './pages/review.js?v=8942a1287a';
-import { practicePage } from './pages/practice.js?v=8942a1287a';
-import { dashboardPage } from './pages/dashboard.js?v=8942a1287a';
-import { historyPage } from './pages/history.js?v=8942a1287a';
-import { settingsPage, goalsPage } from './pages/settings.js?v=8942a1287a';
-import { notesPage } from './pages/notes.js?v=8942a1287a';
-import { weeklyPage } from './pages/weekly.js?v=8942a1287a';
-import { LOOKUP_IN, wordAtPoint, openDictionary } from './widgets/dictionary.js?v=8942a1287a';
+import * as core from './core.js?v=0167a0022a';
+import * as speech from './speech.js?v=0167a0022a';
+import { store, library, syncer, clock } from './state.js?v=0167a0022a';
+import { $, put, toast, hideSheet } from './dom.js?v=0167a0022a';
+import { Router, hashParts } from './router.js?v=0167a0022a';
+import { onRoute } from './nav.js?v=0167a0022a';
+import { PULL_EVERY_MS } from './sync.js?v=0167a0022a';
+import { LoadError } from './net.js?v=0167a0022a';
+import { profilePage, welcomePage, errorBox, setQuiet, paintQuiet, updateBadge, paintSyncLine, paintTodo, paintBell, openUpdates } from './pages/shell.js?v=0167a0022a';
+import { homePage } from './pages/home.js?v=0167a0022a';
+import { sectionPage, challengePage } from './pages/lesson.js?v=0167a0022a';
+import { roundPage, warmupPage } from './pages/round.js?v=0167a0022a';
+import { reviewPage } from './pages/review.js?v=0167a0022a';
+import { practicePage } from './pages/practice.js?v=0167a0022a';
+import { dashboardPage } from './pages/dashboard.js?v=0167a0022a';
+import { historyPage } from './pages/history.js?v=0167a0022a';
+import { settingsPage, goalsPage } from './pages/settings.js?v=0167a0022a';
+import { notesPage } from './pages/notes.js?v=0167a0022a';
+import { weeklyPage } from './pages/weekly.js?v=0167a0022a';
+import { LOOKUP_IN, wordAtPoint, openDictionary } from './widgets/dictionary.js?v=0167a0022a';
 
 // `idle` pages have nothing half-typed, so a sync or an app update may re-render or reload them.
 const router = new Router()
   .add('', () => homePage(library.currentLessonDate()), { idle: true })
   .add('l/:date', ({ date }) => homePage(date), { idle: true })
-  .add('l/:date/challenge/:flag?', ({ date }) => challengePage(date))
-  .add('l/:date/:sec/:flag?', ({ date, sec }) => sectionPage(date, sec))
-  .add('review', () => reviewPage(), { tab: 'review' })
-  .add('practice/:mode?', ({ mode }) => practicePage(mode), { tab: 'practice' })
+  .add('l/:date/challenge/:flag?', ({ date }) => challengePage(date), { practice: true })
+  .add('l/:date/round/:n', ({ date, n }) => roundPage(date, n))
+  .add('l/:date/warmup', ({ date }) => warmupPage(date), { practice: true })
+  .add('l/:date/:sec/:flag?', ({ date, sec }) => sectionPage(date, sec), { practice: true })
+  .add('review', () => reviewPage(), { tab: 'review', practice: true })
+  .add('practice/:mode?', ({ mode }) => practicePage(mode), { tab: 'practice', practice: true })
   .add('progress/:slug?', ({ slug }) => dashboardPage(slug || store.slug), { tab: 'progress', idle: true })
   .add('history', () => historyPage(), { tab: 'history', idle: true })
   .add('archive', () => historyPage(), { tab: 'history', idle: true })
   .add('settings', () => settingsPage(), { tab: 'settings' })
   .add('goals', () => goalsPage(), { tab: 'settings' })
   .add('notes', () => notesPage())
-  .add('weekly/:week?', ({ week }) => weeklyPage(week), { tab: 'practice' });
+  .add('weekly/:week?', ({ week }) => weeklyPage(week), { tab: 'practice', practice: true });
 
 // Pages that work before the first lesson exists.
 const NO_LESSON_PAGES = ['settings', 'review', 'progress', 'history'];
 
-const BUILD_CACHE = 'english-daily-8942a1287a'; // the cache the service worker of this build fills (sw.js SHELL_CACHE)
+const BUILD_CACHE = 'english-daily-0167a0022a'; // the cache the service worker of this build fills (sw.js SHELL_CACHE)
 const AUTO_RETRY_MS = 8000; // while a load error is on screen, try again this often
 
 let updateReady = false;
@@ -50,8 +54,11 @@ let loading = null; // the first load of the shared data, while it runs
 let loaded = false; // the profiles and the signed-in learner's lessons are in memory
 let waiting = false; // a load error is on screen: try again when the network may be back
 let retryTimer = 0;
+let openedFromCalendar = false; // this page load came from a daily reminder (?src=cal)
+const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 let routeSeq = 0; // the newest route() call: an older one that finishes late must not draw over it
 const isIdleRoute = () => Boolean(router.match(hashParts())?.idle);
+clock.isPractice = () => Boolean(router.match(hashParts())?.practice);
 
 function refreshIfIdle() {
   if (isIdleRoute()) route(); else updateBadge();
@@ -96,6 +103,7 @@ async function chooseProfile(profile) {
     showError(err);
     return;
   }
+  store.recordOpen(); // the open that brought the picker, now that we know whose it is
   location.hash = '#/';
   await route();
   if (!waiting) pull();
@@ -116,7 +124,7 @@ async function route() {
   }
   waiting = false;
   document.body.classList.toggle('signed-out', !store.me);
-  if (!store.me) { put($('#view'), profilePage(chooseProfile)); window.scrollTo(0, 0); return; }
+  if (!store.me) { put($('#view'), profilePage(chooseProfile, { fromCalendar: openedFromCalendar && !standalone() })); window.scrollTo(0, 0); return; }
   const parts = hashParts();
   const view = $('#view');
   let tab = 'home';
@@ -163,10 +171,16 @@ async function boot() {
   paintQuiet();
   window.addEventListener('hashchange', route);
   window.addEventListener('online', () => { if (waiting) route(); });
+  // A daily calendar reminder opens the app at ?src=cal (english_daily/reminders.py): count that
+  // open, then drop the mark so a reload does not count it again.
+  const fromCalendar = location.search.slice(1).split('&').includes(core.CALENDAR_MARK);
+  openedFromCalendar = fromCalendar;
+  if (fromCalendar) history.replaceState(null, '', location.pathname + location.hash);
   await route(); // loads the data first; a failure leaves the error page, which keeps trying
+  clock.start({ fromCalendar });
   if (!waiting) pull();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { syncer.flush(); return; }
+    if (document.visibilityState === 'hidden') { clock.flush(); syncer.flush(); return; }
     pull();
   });
   window.addEventListener('focus', pull);

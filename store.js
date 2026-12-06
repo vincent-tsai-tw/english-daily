@@ -3,11 +3,13 @@
 // the few named operations the pages use. Cross-device merging is in sync.js; the document's
 // shape and merge rules are in core.js.
 
-import * as core from './core.js?v=8942a1287a';
+import * as core from './core.js?v=0167a0022a';
 
 const ME_KEY = 'english-daily:me';
+const DEVICE_KEY = 'english-daily:device';
+const CAL_PENDING_KEY = 'english-daily:cal-pending'; // a reminder opened the app before a learner was chosen // a random id per device: its own cells in time/opens/shares
 const LEGACY_KEY = 'english-daily:v1'; // progress from before profiles: it belonged to the first learner
-export const DEFAULT_SETTINGS = { quiet: false, rate: 1, voice: '', newPerDay: 10, reviewMode: 'recognize', practiceMode: 'dict' };
+export const DEFAULT_SETTINGS = { quiet: false, rate: 1, voice: '', newPerDay: 10, reviewMode: 'recognize', practiceMode: 'dict', showPartner: true };
 
 export const now = () => Date.now();
 export const today = () => core.localDate();
@@ -30,6 +32,13 @@ export function writeText(key, value) {
 }
 export function removeKey(key) {
   try { localStorage.removeItem(key); } catch { /* storage blocked */ }
+}
+
+// This device's id, made once. Several devices of one learner each count their own practice time.
+export function deviceId() {
+  let id = readText(DEVICE_KEY);
+  if (!id) { id = Math.random().toString(36).slice(2, 10); writeText(DEVICE_KEY, id); }
+  return id;
 }
 
 export const freshState = () => ({ ...core.migrateState({}), settings: { ...DEFAULT_SETTINGS } });
@@ -57,9 +66,15 @@ export class Store {
   persist() { if (this.me) writeJSON(this.key, this.state); }
 
   save() {
+    this.saveLocal();
+    this.onSave();
+  }
+
+  // Keep a change on the device and mark it for the next sync without asking for one now
+  // (practice time and opens change every few seconds).
+  saveLocal() {
     this.persist();
     this.dirty = true;
-    this.onSave();
   }
 
   replaceState(state) {
@@ -214,6 +229,15 @@ export class Store {
     return added;
   }
 
+  // One word reviewed with a grade (core.GRADE): its next date, and today's review count.
+  gradeWord(word, grade, { isNew = false } = {}) {
+    const t = today();
+    const introduced = isNew && !this.card(word) ? 1 : 0;
+    this.setCard(word, core.schedule(this.card(word), grade, t));
+    this.logReview(t, { reviewed: 1, introduced });
+    this.save();
+  }
+
   // Today's review counters, read fresh each time: a sync may replace the reviewLog object.
   reviewLog(date) { return this.state.reviewLog[date] || { reviewed: 0, introduced: 0 }; }
 
@@ -236,11 +260,6 @@ export class Store {
     day[mode] = [right + (ok ? 1 : 0), total + 1];
     this.touch();
     this.save();
-  }
-
-  // Consecutive days with any activity, counted the way the dashboard counts them.
-  streak() {
-    return core.streakOf(Object.keys(core.dayActivity(this.state)), today());
   }
 
   // --- Weekly review test (the record's shape is in core.js) -----------------------------------
@@ -304,6 +323,98 @@ export class Store {
     if (!n) return;
     const { closed: _was, ...rest } = n;
     this.state.notes[id] = closed ? { ...rest, t: now(), closed: now() } : { ...rest, t: now() };
+    this.save();
+  }
+
+  // --- Daily habit: practice time, opens, rounds, shares, reminders -----------------------------
+  // The records' shapes are documented in core.js ("Daily habit"). Time and opens change every few
+  // seconds: they are kept on the device at once and go to the gist with the next sync.
+
+  addPracticeTime(seconds, { newSitting }) {
+    if (!this.me) return;
+    const day = today();
+    const dev = deviceId();
+    const cur = this.state.time[day]?.[dev] || { sec: 0, sittings: 0 };
+    (this.state.time[day] ||= {})[dev] = { sec: cur.sec + seconds, sittings: cur.sittings + (newSitting || !cur.sittings ? 1 : 0), t: now() };
+    this.touch(); // a day with clock time is an active day (ProgressDoc.last_active, context.py's skip rule)
+    this.saveLocal();
+  }
+
+  recordOpen({ fromCalendar = false } = {}) {
+    if (!this.me) {
+      if (fromCalendar) writeText(CAL_PENDING_KEY, today());
+      return;
+    }
+    if (readText(CAL_PENDING_KEY) === today()) fromCalendar = true; // counted for the learner chosen next
+    removeKey(CAL_PENDING_KEY);
+    const day = today();
+    const dev = deviceId();
+    const cur = this.state.opens[day]?.[dev] || { n: 0, cal: 0, first: now() };
+    (this.state.opens[day] ||= {})[dev] = { ...cur, n: cur.n + 1, cal: cur.cal + (fromCalendar ? 1 : 0), last: now(), t: now() };
+    this.saveLocal();
+  }
+
+  round(lessonDate, n, day = today()) { return this.state.rounds[day]?.[`${lessonDate}|r${n}`] || null; }
+
+  // The day a round in progress started on: today, or yesterday for one begun before midnight
+  // and not finished (Vincent often practises past midnight). Null if neither.
+  roundDay(lessonDate, n, day = today()) {
+    if (this.round(lessonDate, n, day)) return day;
+    const before = core.addDays(day, -1);
+    const r = this.round(lessonDate, n, before);
+    return r && !r.end ? before : null;
+  }
+
+  // A round starts once: the first time one of its sections (or the warm-up) opens, unless it is
+  // already under way since yesterday. `secondsNow` is the day's practice seconds so far.
+  startRound(lessonDate, n, secondsNow, day = today()) {
+    if (this.roundDay(lessonDate, n, day)) return;
+    this.setRound(lessonDate, n, { start: now(), base: secondsNow }, day);
+  }
+
+  // A started round ends once, in the record of the day it started: its length is the practice
+  // seconds since then. `secondsOn(day)` gives a day's practice seconds (PracticeClock.secondsOn).
+  endRound(lessonDate, n, secondsOn, day = today()) {
+    const from = this.roundDay(lessonDate, n, day);
+    const r = from && this.round(lessonDate, n, from);
+    if (!r || r.end) return;
+    const spent = from === day ? secondsOn(day) - r.base : secondsOn(from) - r.base + secondsOn(day);
+    this.setRound(lessonDate, n, { end: now(), ...(typeof r.base === 'number' ? { sec: Math.max(0, Math.round(spent)) } : {}) }, from);
+  }
+
+  // What the learner chose on a round's end screen: "continue" or "later". Only a round finished
+  // today or since yesterday takes it; revisiting an old end screen records nothing.
+  chooseAfterRound(lessonDate, n, next, day = today()) {
+    const from = [day, core.addDays(day, -1)].find((d) => this.round(lessonDate, n, d)?.end);
+    if (from) this.setRound(lessonDate, n, { next }, from);
+  }
+
+  setRound(lessonDate, n, fields, day = today()) {
+    const key = `${lessonDate}|r${n}`;
+    const cur = this.state.rounds[day]?.[key] || {};
+    (this.state.rounds[day] ||= {})[key] = { ...cur, ...fields, t: now() };
+    this.save();
+  }
+
+  warmedUp(day = today()) { return Boolean(this.state.rounds[day]?.warmup); }
+
+  // `items`: cards graded plus the mistake answered (0 when skipped or there was nothing to do).
+  finishWarmup(items = 0) {
+    (this.state.rounds[today()] ||= {}).warmup = { end: now(), items, t: now() };
+    this.touch();
+    this.save();
+  }
+
+  logShare() {
+    const day = today();
+    const dev = deviceId();
+    const n = this.state.shares[day]?.[dev]?.n || 0;
+    (this.state.shares[day] ||= {})[dev] = { n: n + 1, t: now() };
+    this.save();
+  }
+
+  setReminders(times) {
+    this.state.habit = { ...this.state.habit, times, t: now() };
     this.save();
   }
 }

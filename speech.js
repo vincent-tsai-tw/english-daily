@@ -78,6 +78,12 @@ export function voicePair(preferredName) {
 
 let generation = 0;
 
+// True while a clip, the browser's voice or a recording is running: the practice clock counts
+// listening and speaking as practice even without taps (app/clock.js).
+export function busy() {
+  return Boolean((player && !player.paused) || synth?.speaking || activeRec);
+}
+
 export function stop() {
   generation += 1;
   synth?.cancel();

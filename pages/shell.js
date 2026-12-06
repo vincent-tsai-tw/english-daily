@@ -1,17 +1,21 @@
 // The parts of the page around the current view: profile picker, welcome and error screens, the
 // quiet-mode button, the review badge, the sync line, the unanswered markers and the update bell.
 
-import { store, library, syncer } from '../state.js?v=8942a1287a';
-import { readText, writeText } from '../store.js?v=8942a1287a';
-import { h, $, put, icon, formatDate, formatTime, toast, showSheet } from '../dom.js?v=8942a1287a';
-import { LoadError } from '../net.js?v=8942a1287a';
-import { rerender } from '../nav.js?v=8942a1287a';
+import { store, library, syncer } from '../state.js?v=0167a0022a';
+import { readText, writeText } from '../store.js?v=0167a0022a';
+import { h, $, put, icon, formatDate, formatTime, toast, showSheet } from '../dom.js?v=0167a0022a';
+import { LoadError } from '../net.js?v=0167a0022a';
+import { rerender } from '../nav.js?v=0167a0022a';
 
 const SEEN_KEY = 'english-daily:seen-release';
 
-export function profilePage(choose) {
+// `fromCalendar`: opened from a daily reminder in a browser that has no learner chosen, which on
+// iPhone usually means Safari rather than the app on the home screen (they keep separate data).
+export function profilePage(choose, { fromCalendar = false } = {}) {
   return h('div', { class: 'page signin' },
     h('p', { class: 'eyebrow' }, 'English Daily'),
+    fromCalendar ? h('div', { class: 'card notice' }, h('strong', {}, '從行事曆提醒打開的？'),
+      h('span', { class: 'muted' }, '提醒的連結會用瀏覽器打開。平常用主畫面的 English Daily 的話，請直接從主畫面打開它，進度都在那裡。')) : null,
     h('h1', { class: 'headline' }, '你是誰？'),
     h('p', { class: 'lede' }, '選一次就好，這台裝置之後會記得。每個人有自己的課程和進度。'),
     h('div', { class: 'profiles' }, library.profiles.map((p) => h('button', {
@@ -56,11 +60,14 @@ export function paintQuiet() {
   btn.setAttribute('aria-pressed', String(store.settings.quiet));
 }
 
+// A dot on the review tab when words are due: a number there reads as a debt (docs/PRODUCT.md).
 export function updateBadge() {
   const n = library.reviewQueue().length;
   const badge = $('#badge');
-  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.textContent = '';
+  badge.classList.add('dot');
   badge.hidden = n === 0;
+  badge.setAttribute('aria-label', n ? '有單字可以複習' : '');
 }
 
 export function paintSyncLine() {

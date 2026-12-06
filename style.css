@@ -568,3 +568,52 @@ select.field { appearance: auto; }
 .weekly-table th { text-align: left; font-weight: 500; color: var(--text-3); font-size: 13px; padding: 2px 14px 6px 0; }
 .weekly-table td { padding: 6px 14px 6px 0; }
 .weekly-table td strong { color: var(--text); }
+
+/* Daily habit: the today ring, the week's dots, rounds and the round's end */
+.badge.dot { min-width: 0; width: 9px; height: 9px; padding: 0; border-radius: 50%; top: 8px; left: calc(50% + 9px); }
+.habit { display: flex; align-items: center; gap: 16px; }
+.habit-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.habit-side > * + * { margin-top: 0; }
+.habit-line { margin: 0; font-weight: 600; }
+.ring { position: relative; width: 84px; height: 84px; flex: none; }
+.ring svg { width: 100%; height: 100%; }
+.ring circle { fill: none; stroke-width: 7; }
+.ring-track { stroke: var(--fill); }
+.ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.ring.full .ring-fill { stroke: var(--ok); }
+.ring.full { animation: ring-pop .5s ease 1; }
+@keyframes ring-pop { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .ring.full { animation: none; } .ring-fill { transition: none; } }
+.ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.ring-text strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.ring-text span { font-size: 12px; color: var(--text-2); }
+.week-row { display: flex; align-items: center; gap: 8px; }
+.week-label { width: 2.6em; flex: none; font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-dots { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.week-dots .dot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.dot-mark { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--sep); box-sizing: border-box; }
+.dot.full .dot-mark { background: var(--ok); border-color: var(--ok); }
+.dot.part .dot-mark { border-color: var(--ok); background: linear-gradient(90deg, var(--ok) 50%, transparent 50%); }
+.dot.future .dot-mark { border-style: dashed; opacity: .5; }
+.dot-day { font-size: 11px; color: var(--text-3); }
+.dot.today .dot-day { color: var(--text); font-weight: 600; }
+.btn.start, .row.two .btn { flex-direction: column; gap: 0; line-height: 1.25; }
+.btn small { font-size: 13px; font-weight: 400; opacity: .85; }
+.card.welcome { display: flex; flex-direction: column; gap: 2px; background: var(--ok-tint); }
+.card.welcome > * + * { margin-top: 0; }
+.card.round { padding: 6px 18px 4px; }
+.card.round + .card.round { margin-top: 10px; }
+.round-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 0; color: var(--text); }
+.round-label { color: var(--text-2); font-size: 15px; }
+.card.round .section-list { margin: 0; }
+.card.round .section-list li:last-child a { border-bottom: none; }
+.round-meta { color: var(--text-3); font-size: 14px; }
+.card.round.done .round-meta { color: var(--ok); }
+.round-meta .ico { width: 22px; height: 22px; }
+.row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.row.two .btn { min-height: 64px; border-radius: 14px; }
+.round-end .stats { margin-top: 12px; }
+.card.idiom, .card.summary, .card.reminder-card { margin-top: 14px; }
+.reminder .row { flex-wrap: nowrap; }
+.reminder select { width: auto; flex: 1; }
+.btn.subtle.inline { min-height: 0; padding: 0 2px; font-size: inherit; display: inline; }

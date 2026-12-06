@@ -11,6 +11,12 @@ export function addDays(date, n) {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+// Whole days from `a` to `b` (dates as YYYY-MM-DD).
+export function daysBetween(a, b) {
+  const ms = (d) => Date.UTC(...d.split('-').map((x, i) => Number(x) - (i === 1 ? 1 : 0)));
+  return Math.round((ms(b) - ms(a)) / 86400000);
+}
+
 const CONTRACTIONS = [
   // Contractions typed without the apostrophe, common on phone keyboards.
   [/\b(do|does|did|is|are|was|were|has|have|had|could|would|should)nt\b/g, "$1n't"],
@@ -172,15 +178,59 @@ export const timelinePct = (v) => 6 + ((Math.max(-3, Math.min(3, v)) + 3) / 6) *
 export const INDEX_CHECK_MS = 10 * 60 * 1000;
 export const indexStale = (index, today, sinceLastCheckMs) => !(index?.[0]?.date >= today) && sinceLastCheckMs >= INDEX_CHECK_MS;
 
-// Order to work through a lesson: vocabulary first (its words come back in the reading and
-// dialogue), then the suggested weakest skill, then the rest in list order.
-export function sectionOrder(ids, suggested) {
-  return [...new Set([ids[0], suggested, ...ids].filter(Boolean))];
+// --- Rounds: a lesson in three sittings of about ten minutes ------------------------------------
+// Each round can be finished on its own and ends on a screen where stopping is as easy as going
+// on. The first round starts with a short warm-up (warmupItems). The order inside a round is fixed:
+// grammar sits in the middle of the day, listening (both learners' strongest skill) closes round 2.
+export const ROUNDS = [
+  { n: 1, sections: ['vocab', 'read'], warmup: true },
+  { n: 2, sections: ['grammar', 'listen'] },
+  { n: 3, sections: ['speak', 'write'] },
+];
+export const roundOf = (section) => ROUNDS.find((r) => r.sections.includes(section)) || null;
+export const roundByN = (n) => ROUNDS.find((r) => r.n === Number(n)) || null;
+export const roundDone = (round, done) => round.sections.every((id) => done?.[id]);
+
+// The section to go to in `round` after `after` (or from its start): the next unfinished one,
+// then any unfinished one before it; null once the round is finished.
+export function nextInRound(round, done, after = null) {
+  const i = after ? round.sections.indexOf(after) + 1 : 0;
+  const order = [...round.sections.slice(i), ...round.sections.slice(0, i)];
+  return order.find((id) => id !== after && !done?.[id]) || null;
 }
 
-// The section to go to after finishing `after`: the first unfinished one in that order.
-export function nextSection(ids, done, suggested, after) {
-  return sectionOrder(ids, suggested).find((id) => id !== after && !done[id]) || null;
+// The first round that still has an unfinished section, or null when the lesson is done.
+export const nextRound = (done) => ROUNDS.find((r) => !roundDone(r, done)) || null;
+
+// The score from which an answer counts as right, by how it is scored: questions must be right,
+// a spoken or typed sentence close (PASS), a translation near a reference (TRANS_PASS); spoken
+// prompts and essays have no right or wrong (null).
+export const PASS = 0.9;
+export const TRANS_PASS = 0.8;
+const PASS_BY_SCORING = { question: 1, spoken: PASS, translation: TRANS_PASS };
+export const passScore = (prefix) => PASS_BY_SCORING[ITEMS[prefix]?.scoring] ?? null;
+
+// Answers of one lesson in the given sections: how many have a right or wrong, and how many were right.
+export function roundScore(results, sections) {
+  let total = 0;
+  let right = 0;
+  for (const [key, r] of Object.entries(results || {})) {
+    const prefix = prefixOf(key);
+    const pass = passScore(prefix);
+    if (!sections.includes(ITEMS[prefix]?.section) || pass == null || typeof r?.s !== 'number') continue;
+    total += 1;
+    if (r.s >= pass) right += 1;
+  }
+  return { right, total };
+}
+
+// The warm-up that opens round 1: the WARMUP_CARDS word cards due longest (the review queue is
+// due-first; new words wait for the review page) and the oldest mistake still open.
+export const WARMUP_CARDS = 4;
+export function warmupItems(queue, mistakes) {
+  const cards = (queue || []).filter((x) => !x.isNew).slice(0, WARMUP_CARDS);
+  const open = (mistakes || []).filter((m) => m && !m.fixed && ITEMS[m.kind]?.scoring === 'question').sort((a, b) => (a.t || 0) - (b.t || 0) || String(a.date).localeCompare(String(b.date)));
+  return { cards, mistake: open[0] || null };
 }
 
 export function normalizeAnswer(s) {
@@ -228,7 +278,8 @@ export function gradingPrompt({ level, task, mustUse, text }) {
 // --- Progress state, migration and cross-device merge ---------------------------------------
 
 // Fields that sync between devices. Settings and the sync token stay on each device.
-export const SYNCED = ['done', 'answers', 'results', 'srs', 'mistakes', 'pending', 'activity', 'reviewLog', 'practice', 'profile', 'words', 'notes', 'weekly'];
+export const SYNCED = ['done', 'answers', 'results', 'srs', 'mistakes', 'pending', 'activity', 'reviewLog', 'practice', 'profile', 'words', 'notes', 'weekly',
+  'time', 'opens', 'rounds', 'shares', 'habit'];
 export const PROFILE_NOTE_ID = 'profile-note'; // the note migrated from the old single profile.note field
 export const STATE_VERSION = 2;
 
@@ -320,6 +371,13 @@ export function mergeDocs(a, b) {
     words: mergeMap(a.words, b.words, newer),
     notes: mergeMap(a.notes, b.notes, newer),
     weekly: mergeMap(a.weekly, b.weekly, mergeWeekly),
+    // Each device writes only its own cell ({day: {device id: ...}}), so newer-wins never drops
+    // another device's count.
+    time: mergeNested(a.time, b.time, newer),
+    opens: mergeNested(a.opens, b.opens, newer),
+    shares: mergeNested(a.shares, b.shares, newer),
+    rounds: mergeNested(a.rounds, b.rounds, newer),
+    habit: newer(a.habit || {}, b.habit || {}),
   };
 }
 
@@ -756,6 +814,97 @@ export function streakOf(days, today) {
   let n = 0;
   while (have.has(d)) { n += 1; d = addDays(d, -1); }
   return n;
+}
+
+// --- Daily habit: real practice time and the week at a glance ---------------------------------
+// The synced records of the daily habit, documented here once (store.js writes them, Python reads
+// them in english_daily/progress.py and engagement.py):
+//   time:   {day: {device id: {sec, sittings, t}}}  practice seconds counted by app/clock.js
+//   opens:  {day: {device id: {n, cal, first, last, t}}}  app opens; cal = opened from a calendar reminder
+//   shares: {day: {device id: {n, t}}}  messages sent to the other learner from the day's summary
+//   rounds: {day: {"<lesson date>|r<n>": {start, base, end?, sec?, next?, t}, warmup?: {end, items, t}}}
+//           filed under the day the round started (one begun before midnight ends there);
+//           base = practice seconds of that day when it started, sec = seconds it took,
+//           next = "continue" | "later", chosen on the end screen of a round just finished;
+//           warmup.items = cards graded plus the mistake answered (0: skipped or nothing due)
+//   habit:  {times: ["HH:MM"], t}  the daily reminder times the learner picked
+// Each device writes only its own cell of time/opens/shares, so newer-wins merging never drops a
+// count (mergeDocs). Practice minutes follow the same rule as english_daily/advisor.py
+// practice_minutes (tests/fixtures/shared.json).
+
+export const DEFAULT_GOAL_MINUTES = 20;
+export const WELCOME_BACK_DAYS = 2; // this many days without practice: the home page says welcome back
+
+// The learner's daily goal from the goals page; numbers only (english_daily/progress.py goal_minutes).
+export const goalMinutes = (profile) => (typeof profile?.minutes === 'number' && profile.minutes > 0 ? profile.minutes : DEFAULT_GOAL_MINUTES);
+
+// Seconds the clock counted on `day`, summed over devices (a cell without a numeric `sec` counts 0).
+export function measuredSeconds(doc, day) {
+  return Object.values(doc?.time?.[day] || {}).reduce((n, x) => n + (typeof x?.sec === 'number' ? x.sec : 0), 0);
+}
+
+// {day: {minutes, measured, events}} (dayActivity's shape plus `measured`): the clock's minutes
+// where any device counted, never below the estimate from answer times (a day on which another
+// device ran an older build), else that estimate, which misses reading and listening before the
+// first answer. `events` is the number of answers and marks (0 on a day only the clock saw).
+// The rule of both: the clock's whole minutes, never below the answer-time estimate.
+const dayMinutes = (sec, estimate) => Math.max(Math.round(sec / 60), estimate);
+
+export function practiceMinutes(doc) {
+  const est = dayActivity(doc);
+  const out = Object.fromEntries(Object.entries(est).map(([day, a]) => [day, { ...a, measured: false }]));
+  for (const day of Object.keys(doc?.time || {})) {
+    const sec = measuredSeconds(doc, day);
+    if (sec > 0) out[day] = { minutes: dayMinutes(sec, est[day]?.minutes || 0), events: est[day]?.events || 0, measured: true };
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// Minutes practised on `day` (0 when none). `extraSec`: seconds counted but not written yet
+// (PracticeClock.pending), added to the clock's seconds before rounding and the comparison.
+export function minutesOn(doc, day, extraSec = 0) {
+  const est = dayActivity(doc)[day]?.minutes || 0;
+  const sec = measuredSeconds(doc, day) + extraSec;
+  return sec > 0 ? dayMinutes(sec, est) : est;
+}
+
+// Monday to Sunday of the week of `today`: [{day, state}] with state 'full' (goal reached),
+// 'part' (some practice), 'none' or 'future'.
+export function weekDots(doc, goal, today) {
+  const mins = practiceMinutes(doc);
+  const monday = weekOf(today);
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(monday, i);
+    const m = mins[day]?.minutes || 0;
+    const state = day > today ? 'future' : m >= goal ? 'full' : m > 0 || doc?.activity?.[day] ? 'part' : 'none';
+    return { day, state };
+  });
+}
+
+// Daily reminders: one calendar file per half hour under REMINDER_DIR, built by
+// english_daily/reminders.py (DIR, file_name, MARK); a reminder opens the site with CALENDAR_MARK.
+export const REMINDER_DIR = 'remind';
+export const CALENDAR_MARK = 'src=cal';
+export const REMINDER_TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+export const reminderFile = (time) => `${time.replace(':', '')}.ics`;
+
+// Whole days between the last practice day before `today` and today; null if never practised.
+export function daysAway(doc, today) {
+  const before = Object.keys(practiceMinutes(doc)).filter((d) => d < today);
+  return before.length ? daysBetween(before[before.length - 1], today) : null;
+}
+
+// The half hour the learner most often practises at ("22:30"), from answer times; null if none.
+export function usualTime(doc) {
+  const counts = new Map();
+  for (const t of eventTimes(doc)) {
+    const d = new Date(t);
+    const half = d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0);
+    counts.set(half, (counts.get(half) || 0) + 1);
+  }
+  if (!counts.size) return null;
+  const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  return `${String(Math.floor(best / 2)).padStart(2, '0')}:${best % 2 ? '30' : '00'}`;
 }
 
 // {skill: [[lesson date, mean score]]}, oldest first, for lessons with answers in that skill.

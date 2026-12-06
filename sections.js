@@ -1,9 +1,9 @@
-// The six sections of a lesson and the order the learner should do them in: vocabulary first,
-// then the weakest skill, then the rest (core.sectionOrder / core.nextSection).
+// The six sections of a lesson, grouped into three rounds (core.ROUNDS) that are done in a fixed
+// order; the weakest skill is only marked, it no longer jumps the queue.
 
-import * as core from './core.js?v=8942a1287a';
-import { store, library } from './state.js?v=8942a1287a';
-import { pct } from './dom.js?v=8942a1287a';
+import * as core from './core.js?v=0167a0022a';
+import { store, library } from './state.js?v=0167a0022a';
+import { pct } from './dom.js?v=0167a0022a';
 
 const SECTION_INFO = {
   vocab: { zh: '單字', en: 'Vocabulary', min: 4, sub: (L) => `${L.vocab.slice(0, 4).map((v) => v.word).join('、')}…` },
@@ -20,7 +20,8 @@ export const sectionById = (id) => SECTIONS.find((s) => s.id === id) || null;
 // skill -> the section that trains it, from the answer-key table.
 const SKILL_SECTION = Object.fromEntries(Object.values(core.ITEMS).filter((i) => i.skill).map((i) => [i.skill, i.section]));
 
-// The section to do first: the weakest skill from the coach notes, else from the learner's scores.
+// The section of the weakest skill (from the coach notes, else from the learner's scores), marked
+// 加強 on the home page; the order of the rounds does not change for it.
 export function suggestedSection(coach, done, results) {
   let skill = coach?.weak_skill;
   let reason = skill ? coach.focus_zh?.find((f) => f.includes(core.SKILL_ZH[skill])) : '';
@@ -31,7 +32,7 @@ export function suggestedSection(coach, done, results) {
     reason = `最近${core.SKILL_ZH[skill]}的正確率 ${pct(weak.acc)}，先練最弱的最有效。`;
   }
   const section = sectionById(SKILL_SECTION[skill]);
-  if (!section || section.id === SECTION_IDS[0]) return null; // vocabulary is always first anyway
+  if (!section || section.id === SECTION_IDS[0]) return null; // vocabulary opens the day anyway
   return !done[section.id] ? { section, reason } : null;
 }
 
@@ -41,6 +42,25 @@ export function suggestionFor(date) {
   return suggestedSection(library.entryFor(date).coach, store.state.done[date] || {}, store.state.results);
 }
 
-export function nextSectionOf(date, after = null) {
-  return sectionById(core.nextSection(SECTION_IDS, store.state.done[date] || {}, suggestionFor(date)?.section.id, after));
+// The section to go to after finishing `after`: the next unfinished one in its round, or null
+// when that round is finished (its end screen comes next).
+export function nextSectionOf(date, after) {
+  return sectionById(core.nextInRound(core.roundOf(after), store.state.done[date] || {}, after));
+}
+
+// --- Rounds as the learner sees them ------------------------------------------------------------
+
+export const WARMUP_MIN = 1;
+export const roundHref = (date, round) => `#/l/${date}/round/${round.n}`;
+
+// What a round contains (熱身＋單字＋閱讀) and how long it takes: its sections' minutes and the warm-up.
+export const roundLabel = (round) => [round.warmup ? '熱身' : null, ...round.sections.map((id) => sectionById(id).zh)].filter(Boolean).join('＋');
+export const roundMinutes = (round) => round.sections.reduce((n, id) => n + sectionById(id).min, round.warmup ? WARMUP_MIN : 0);
+
+// Where a round continues: the warm-up once a day before round 1, else its next unfinished section;
+// null when the round is finished.
+export function roundEntry(date, round) {
+  if (round.warmup && !store.warmedUp()) return `#/l/${date}/warmup`;
+  const next = core.nextInRound(round, store.state.done[date] || {});
+  return next ? `#/l/${date}/${next}` : null;
 }

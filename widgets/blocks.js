@@ -1,22 +1,21 @@
 // Blocks shared by lessons, challenges and free practice: reading with tappable vocabulary,
 // dictation, dialogues, and the input fields and score lines they use.
 
-import * as core from '../core.js?v=8942a1287a';
-import * as speech from '../speech.js?v=8942a1287a';
-import { store, library } from '../state.js?v=8942a1287a';
-import { h, put, pct, formatDate, showSheet } from '../dom.js?v=8942a1287a';
-import { sayBtn, slowBtn, playButton, rateToggle, ttsOpts } from './audio.js?v=8942a1287a';
-import { questionList } from './questions.js?v=8942a1287a';
+import * as core from '../core.js?v=0167a0022a';
+import * as speech from '../speech.js?v=0167a0022a';
+import { store, library } from '../state.js?v=0167a0022a';
+import { h, put, pct, formatDate, showSheet } from '../dom.js?v=0167a0022a';
+import { sayBtn, slowBtn, playButton, rateToggle, ttsOpts } from './audio.js?v=0167a0022a';
+import { questionList } from './questions.js?v=0167a0022a';
 
-export const PASS = 0.9; // a spoken or typed sentence this close to the original counts as right
-export const TRANS_PASS = 0.8; // a translation this close to a reference counts as right in practice
+export { PASS, TRANS_PASS } from '../core.js?v=0167a0022a'; // a sentence / translation this close counts as right
 
 export function diffView(result) {
   return h('p', { class: 'diff' }, result.words.map((w) => [h('span', { class: w.ok ? 'w-ok' : 'w-miss' }, w.word), ' ']));
 }
 
 export function scoreLine(score) {
-  const note = score >= PASS ? '很好！' : score >= 0.7 ? '不錯，紅字的部分再練一次。' : '再聽一次，跟著節奏慢慢念。';
+  const note = score >= core.PASS ? '很好！' : score >= 0.7 ? '不錯，紅字的部分再練一次。' : '再聽一次，跟著節奏慢慢念。';
   return h('p', { class: 'score' }, h('strong', {}, `符合度 ${pct(score)}`), `　${note}`);
 }
 

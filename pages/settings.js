@@ -1,15 +1,16 @@
-// Settings: the current profile, cross-device sync, voice and review options, manual backup;
-// and the learning-goals page.
+// Settings: the current profile, the daily reminder, cross-device sync, voice and review options,
+// manual backup; and the learning-goals page.
 
-import * as core from '../core.js?v=8942a1287a';
-import * as speech from '../speech.js?v=8942a1287a';
-import * as gist from '../gist.js?v=8942a1287a';
-import { store, syncer } from '../state.js?v=8942a1287a';
-import { freshState, withSettings } from '../store.js?v=8942a1287a';
-import { h, put, icon, toast, formatTime, copyText } from '../dom.js?v=8942a1287a';
-import { rerender } from '../nav.js?v=8942a1287a';
-import { ttsOpts } from '../widgets/audio.js?v=8942a1287a';
-import { setQuiet, updateBadge } from './shell.js?v=8942a1287a';
+import * as core from '../core.js?v=0167a0022a';
+import * as speech from '../speech.js?v=0167a0022a';
+import * as gist from '../gist.js?v=0167a0022a';
+import { store, syncer, clock } from '../state.js?v=0167a0022a';
+import { freshState, withSettings } from '../store.js?v=0167a0022a';
+import { h, put, icon, toast, formatTime, copyText } from '../dom.js?v=0167a0022a';
+import { rerender } from '../nav.js?v=0167a0022a';
+import { ttsOpts } from '../widgets/audio.js?v=0167a0022a';
+import { reminderPanel } from '../widgets/habit.js?v=0167a0022a';
+import { setQuiet, updateBadge } from './shell.js?v=0167a0022a';
 
 function syncGroup() {
   const cfg = syncer.config;
@@ -87,7 +88,7 @@ const MINUTES = [10, 20, 30, 45];
 export function goalsPage() {
   const p = store.state.profile || {};
   const chosen = { goals: new Set(p.goals || []), interests: new Set(p.interests || []) };
-  let minutes = p.minutes || 30;
+  let minutes = core.goalMinutes(p);
   const chips = (key, options) => h('div', { class: 'chips pick' }, options.map((o) => {
     const chip = h('button', {
       type: 'button', class: `chip${chosen[key].has(o) ? ' on' : ''}`, 'aria-pressed': String(chosen[key].has(o)),
@@ -131,6 +132,7 @@ function profileGroup() {
     h('div', { class: 'row' }, h('button', {
       class: 'btn', type: 'button',
       onclick: async () => {
+        clock.flush(); // practice seconds belong to the learner who practised
         await syncer.flush();
         store.signOut();
         location.hash = '#/';
@@ -151,6 +153,7 @@ export function settingsPage() {
   const newSel = h('select', { class: 'field', 'aria-label': '每天新字上限', onchange: () => { store.setSetting('newPerDay', Number(newSel.value)); updateBadge(); } },
     [5, 10, 15, 20, 30].map((n) => h('option', { value: n, selected: n === S.settings.newPerDay }, `${n} 個`)));
   const quiet = h('input', { type: 'checkbox', class: 'switch', checked: S.settings.quiet, onchange: () => setQuiet(quiet.checked, false) });
+  const partner = h('input', { type: 'checkbox', class: 'switch', checked: S.settings.showPartner !== false, onchange: () => store.setSetting('showPartner', partner.checked) });
 
   const exportBox = h('textarea', { class: 'field mono', rows: 4, readonly: true }, JSON.stringify(S));
   const importBox = h('textarea', { class: 'field mono', rows: 4, placeholder: '貼上從另一台裝置匯出的紀錄' });
@@ -182,8 +185,11 @@ export function settingsPage() {
     h('p', { class: 'eyebrow' }, '設定・Settings'),
     h('h1', { class: 'headline' }, '設定'),
     profileGroup(),
+    h('h2', { class: 'section-title' }, '每天提醒我'),
+    reminderPanel(),
     syncGroup(),
     h('div', { class: 'group' },
+      h('label', { class: 'setting' }, h('span', {}, h('strong', {}, '首頁顯示對方的這一週'), h('small', {}, '開了同步時，首頁會多一列另一位的七個點（只有點，沒有文字）。')), partner),
       h('label', { class: 'setting' }, h('span', {}, h('strong', {}, '安靜模式'), h('small', {}, '在外面不方便說話時開啟：口說題改成默念或打字，記到「口說待補」。')), quiet),
       h('label', { class: 'setting' }, h('span', {}, h('strong', {}, '備用朗讀聲音'), h('small', {}, '最近的課都有預先錄好的真人感語音，會優先播放；這裡的聲音只用在沒有錄音的句子。')), voiceSel),
       h('div', { class: 'row' }, h('button', { class: 'btn subtle', type: 'button', onclick: () => speech.say('Hi! This is how I sound. Is the speed comfortable for you?', ttsOpts()) }, icon('speaker'), '試聽')),

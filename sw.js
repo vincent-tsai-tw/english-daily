@@ -6,15 +6,15 @@
 //   modules must match);
 // - the data (lessons, index, dictionary) is network first too, with the copy from the last
 //   visit as the answer when the network fails: the app still opens on the MRT;
-// - everything else (audio, icons) is left to the browser.
+// - everything else (audio, icons, files opened by a link such as reminders) is left to the browser.
 // The build id only changes when the app's files change (english_daily/site.py shell_version),
 // not with every new lesson, so between releases this worker and its caches stay as they are.
 // The decisions here are tested in tests/sw.test.mjs.
 const PREFIX = 'english-daily-'; // CacheStorage is shared by every site on this host: touch only our own
-const SHELL_CACHE = 'english-daily-8942a1287a'; // this build's files, complete or absent; app.js BUILD_CACHE is the same name
+const SHELL_CACHE = 'english-daily-0167a0022a'; // this build's files, complete or absent; app.js BUILD_CACHE is the same name
 const DATA_CACHE = `${PREFIX}data`; // every data file the app has loaded, kept across builds
-// The build replaces ["./", "index.html", "style.css?v=8942a1287a", "app.js?v=8942a1287a", "core.js?v=8942a1287a", "dom.js?v=8942a1287a", "gist.js?v=8942a1287a", "library.js?v=8942a1287a", "nav.js?v=8942a1287a", "net.js?v=8942a1287a", "pages/dashboard.js?v=8942a1287a", "pages/history.js?v=8942a1287a", "pages/home.js?v=8942a1287a", "pages/lesson.js?v=8942a1287a", "pages/notes.js?v=8942a1287a", "pages/practice.js?v=8942a1287a", "pages/review.js?v=8942a1287a", "pages/settings.js?v=8942a1287a", "pages/shell.js?v=8942a1287a", "pages/weekly.js?v=8942a1287a", "router.js?v=8942a1287a", "sections.js?v=8942a1287a", "speech.js?v=8942a1287a", "state.js?v=8942a1287a", "store.js?v=8942a1287a", "sync.js?v=8942a1287a", "widgets/audio.js?v=8942a1287a", "widgets/blocks.js?v=8942a1287a", "widgets/dictionary.js?v=8942a1287a", "widgets/grammar.js?v=8942a1287a", "widgets/notes.js?v=8942a1287a", "widgets/questions.js?v=8942a1287a", "widgets/weekly.js?v=8942a1287a"] with the list of app files (the page, the stylesheet, every module).
-const SHELL = ["./", "index.html", "style.css?v=8942a1287a", "app.js?v=8942a1287a", "core.js?v=8942a1287a", "dom.js?v=8942a1287a", "gist.js?v=8942a1287a", "library.js?v=8942a1287a", "nav.js?v=8942a1287a", "net.js?v=8942a1287a", "pages/dashboard.js?v=8942a1287a", "pages/history.js?v=8942a1287a", "pages/home.js?v=8942a1287a", "pages/lesson.js?v=8942a1287a", "pages/notes.js?v=8942a1287a", "pages/practice.js?v=8942a1287a", "pages/review.js?v=8942a1287a", "pages/settings.js?v=8942a1287a", "pages/shell.js?v=8942a1287a", "pages/weekly.js?v=8942a1287a", "router.js?v=8942a1287a", "sections.js?v=8942a1287a", "speech.js?v=8942a1287a", "state.js?v=8942a1287a", "store.js?v=8942a1287a", "sync.js?v=8942a1287a", "widgets/audio.js?v=8942a1287a", "widgets/blocks.js?v=8942a1287a", "widgets/dictionary.js?v=8942a1287a", "widgets/grammar.js?v=8942a1287a", "widgets/notes.js?v=8942a1287a", "widgets/questions.js?v=8942a1287a", "widgets/weekly.js?v=8942a1287a"];
+// The build replaces ["./", "index.html", "style.css?v=0167a0022a", "app.js?v=0167a0022a", "clock.js?v=0167a0022a", "core.js?v=0167a0022a", "dom.js?v=0167a0022a", "gist.js?v=0167a0022a", "library.js?v=0167a0022a", "nav.js?v=0167a0022a", "net.js?v=0167a0022a", "pages/dashboard.js?v=0167a0022a", "pages/history.js?v=0167a0022a", "pages/home.js?v=0167a0022a", "pages/lesson.js?v=0167a0022a", "pages/notes.js?v=0167a0022a", "pages/practice.js?v=0167a0022a", "pages/review.js?v=0167a0022a", "pages/round.js?v=0167a0022a", "pages/settings.js?v=0167a0022a", "pages/shell.js?v=0167a0022a", "pages/weekly.js?v=0167a0022a", "router.js?v=0167a0022a", "sections.js?v=0167a0022a", "speech.js?v=0167a0022a", "state.js?v=0167a0022a", "store.js?v=0167a0022a", "sync.js?v=0167a0022a", "widgets/audio.js?v=0167a0022a", "widgets/blocks.js?v=0167a0022a", "widgets/dictionary.js?v=0167a0022a", "widgets/flashcard.js?v=0167a0022a", "widgets/grammar.js?v=0167a0022a", "widgets/habit.js?v=0167a0022a", "widgets/notes.js?v=0167a0022a", "widgets/questions.js?v=0167a0022a", "widgets/weekly.js?v=0167a0022a"] with the list of app files (the page, the stylesheet, every module).
+const SHELL = ["./", "index.html", "style.css?v=0167a0022a", "app.js?v=0167a0022a", "clock.js?v=0167a0022a", "core.js?v=0167a0022a", "dom.js?v=0167a0022a", "gist.js?v=0167a0022a", "library.js?v=0167a0022a", "nav.js?v=0167a0022a", "net.js?v=0167a0022a", "pages/dashboard.js?v=0167a0022a", "pages/history.js?v=0167a0022a", "pages/home.js?v=0167a0022a", "pages/lesson.js?v=0167a0022a", "pages/notes.js?v=0167a0022a", "pages/practice.js?v=0167a0022a", "pages/review.js?v=0167a0022a", "pages/round.js?v=0167a0022a", "pages/settings.js?v=0167a0022a", "pages/shell.js?v=0167a0022a", "pages/weekly.js?v=0167a0022a", "router.js?v=0167a0022a", "sections.js?v=0167a0022a", "speech.js?v=0167a0022a", "state.js?v=0167a0022a", "store.js?v=0167a0022a", "sync.js?v=0167a0022a", "widgets/audio.js?v=0167a0022a", "widgets/blocks.js?v=0167a0022a", "widgets/dictionary.js?v=0167a0022a", "widgets/flashcard.js?v=0167a0022a", "widgets/grammar.js?v=0167a0022a", "widgets/habit.js?v=0167a0022a", "widgets/notes.js?v=0167a0022a", "widgets/questions.js?v=0167a0022a", "widgets/weekly.js?v=0167a0022a"];
 const NETWORK_WAIT_MS = 4000; // with a cached copy at hand, how long the network may take
 const KEEP_LESSON_DAYS = 60; // older lesson files leave the offline copy when a new build activates
 
@@ -28,6 +28,9 @@ self.addEventListener('install', (event) => {
 });
 
 const isData = (url) => new URL(url).pathname.includes('/data/');
+// A navigation to the app's page (`/`, `index.html`, with any query). A navigation to a file, such
+// as a reminder's remind/2230.ics, is left to the browser: this worker's page must not answer it.
+const isPage = (url) => url.pathname.endsWith('/') || url.pathname.endsWith('.html');
 
 // Before an older build's cache is deleted, keep the data it holds (workers before the shared
 // data cache stored lessons next to the app's files; a renamed data cache is carried over too).
@@ -107,7 +110,7 @@ self.addEventListener('fetch', (event) => {
   if (req.headers.has('range') || req.destination === 'audio' || url.pathname.includes('/audio/')) return;
   if (url.searchParams.has('v')) {
     event.respondWith(cacheFirst(event, req));
-  } else if (req.mode === 'navigate') {
+  } else if (req.mode === 'navigate' && isPage(url)) {
     // A navigation request cannot be copied with new options, so its URL is fetched instead. The
     // answer is not stored: the shell cache holds exactly the build this worker installed.
     const request = new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });

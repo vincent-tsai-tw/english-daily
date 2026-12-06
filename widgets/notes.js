@@ -1,10 +1,10 @@
 // The learner's notes to the teacher as the home page and dashboard see them: the overview
 // (open, closed, answered, unread replies) and the card that links to the notes page.
 
-import * as core from '../core.js?v=8942a1287a';
-import { store, library } from '../state.js?v=8942a1287a';
-import { readText } from '../store.js?v=8942a1287a';
-import { h } from '../dom.js?v=8942a1287a';
+import * as core from '../core.js?v=0167a0022a';
+import { store, library } from '../state.js?v=0167a0022a';
+import { readText } from '../store.js?v=0167a0022a';
+import { h } from '../dom.js?v=0167a0022a';
 
 export const notesSeenKey = () => `english-daily:notes-seen:${store.slug}`; // newest reply date already seen on this device
 export const notesOverview = () => core.notesSummary(store.state.notes, library.index, readText(notesSeenKey()));

@@ -1,9 +1,9 @@
 // Grammar diagrams: a formula drawn as blocks, a past–now–future timeline, one card per usage with
 // its own examples, and wrong/right pairs (lesson-format.md, grammar.guide).
 
-import * as core from '../core.js?v=8942a1287a';
-import { h } from '../dom.js?v=8942a1287a';
-import { sayBtn } from './audio.js?v=8942a1287a';
+import * as core from '../core.js?v=0167a0022a';
+import { h } from '../dom.js?v=0167a0022a';
+import { sayBtn } from './audio.js?v=0167a0022a';
 
 const formula = (form) => h('div', { class: 'formula' }, core.formulaParts(form).map((p) =>
   h('span', { class: `fx ${p.kind}` }, p.text)));

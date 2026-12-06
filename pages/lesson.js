@@ -1,16 +1,16 @@
 // The six sections of a lesson, the section page that walks through them, and the challenge page.
 
-import * as core from '../core.js?v=8942a1287a';
-import * as speech from '../speech.js?v=8942a1287a';
-import { store, library } from '../state.js?v=8942a1287a';
-import { today } from '../store.js?v=8942a1287a';
-import { h, put, icon, toast, formatDate, copyText, levelTag } from '../dom.js?v=8942a1287a';
-import { SECTIONS, nextSectionOf } from '../sections.js?v=8942a1287a';
-import { sayBtn, slowBtn, ttsOpts, micButton, voiceMode } from '../widgets/audio.js?v=8942a1287a';
-import { diffView, scoreLine, vocabItems, readingBlock, listeningBlock, translationCard } from '../widgets/blocks.js?v=8942a1287a';
-import { questionList } from '../widgets/questions.js?v=8942a1287a';
-import { grammarGuide, exampleLine } from '../widgets/grammar.js?v=8942a1287a';
-import { setQuiet } from './shell.js?v=8942a1287a';
+import * as core from '../core.js?v=0167a0022a';
+import * as speech from '../speech.js?v=0167a0022a';
+import { store, library, clock } from '../state.js?v=0167a0022a';
+import { today } from '../store.js?v=0167a0022a';
+import { h, put, icon, toast, formatDate, copyText, levelTag } from '../dom.js?v=0167a0022a';
+import { SECTIONS, nextSectionOf, roundHref } from '../sections.js?v=0167a0022a';
+import { sayBtn, slowBtn, ttsOpts, micButton, voiceMode } from '../widgets/audio.js?v=0167a0022a';
+import { diffView, scoreLine, vocabItems, readingBlock, listeningBlock, translationCard } from '../widgets/blocks.js?v=0167a0022a';
+import { questionList } from '../widgets/questions.js?v=0167a0022a';
+import { grammarGuide, exampleLine } from '../widgets/grammar.js?v=0167a0022a';
+import { setQuiet } from './shell.js?v=0167a0022a';
 
 // --- Vocabulary, reading, grammar, listening ---------------------------------------------------
 
@@ -335,19 +335,23 @@ export async function sectionPage(date, id) {
   const idx = SECTIONS.findIndex((s) => s.id === id);
   if (idx < 0) throw new Error('找不到這一節');
   const s = SECTIONS[idx];
+  const round = core.roundOf(id);
+  if (!core.roundDone(round, store.state.done[date])) store.startRound(date, round.n, clock.secondsToday());
   const next = nextSectionOf(date, id);
   const finish = () => {
     completeSection(L, id);
     const then = nextSectionOf(date, id);
-    location.hash = then ? `#/l/${date}/${then.id}` : `#/l/${date}`;
-    if (!then) toast(L.challenge ? '今天的課完成了！挑戰加練已解鎖。' : '今天的課完成了，記得做單字複習！');
+    if (then) { location.hash = `#/l/${date}/${then.id}`; return; }
+    if (core.roundDone(round, store.state.done[date])) store.endRound(date, round.n, (day) => clock.secondsOn(day));
+    location.hash = roundHref(date, round);
   };
   return h('div', { class: 'page' },
-    h('nav', { class: 'crumbs' }, h('a', { href: `#/l/${date}` }, `‹ ${formatDate(date)}`), h('span', {}, `${idx + 1} / ${SECTIONS.length}`)),
+    h('nav', { class: 'crumbs' }, h('a', { href: `#/l/${date}` }, `‹ ${formatDate(date)}`),
+      h('span', {}, `第 ${round.n} 輪・${round.sections.indexOf(id) + 1} / ${round.sections.length}`)),
     h('p', { class: 'eyebrow' }, `${s.zh}・${s.en}`),
     RENDER[id](L),
     h('div', { class: 'finish' },
-      h('button', { class: 'btn primary wide', type: 'button', onclick: finish }, next ? `完成，下一節：${next.zh}` : '完成今天的課'),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: finish }, next ? `完成，下一節：${next.zh}` : `完成第 ${round.n} 輪`),
       store.isDone(date, id) ? h('p', { class: 'muted center' }, '這一節已經完成過了') : null));
 }
 

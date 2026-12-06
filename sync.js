@@ -3,8 +3,8 @@
 // push the result. The same pass picks up the teacher's essay feedback and the advisor's reports,
 // which only the Mac writes. gist.js is the GitHub API client; the token stays on each device.
 
-import * as core from './core.js?v=8942a1287a';
-import * as gist from './gist.js?v=8942a1287a';
+import * as core from './core.js?v=0167a0022a';
+import * as gist from './gist.js?v=0167a0022a';
 
 const SYNC_DELAY_MS = 4000;
 export const PULL_EVERY_MS = 60000;
@@ -39,6 +39,10 @@ export class Syncer {
     const file = gist.fileFor(slug);
     clearTimeout(this.timer);
     this.running = (async () => {
+      // Changes made while the request is in flight (practice seconds are written every 30 s)
+      // mark the store dirty again, so they are not taken as synced when this pass ends.
+      const wasDirty = store.dirty;
+      store.dirty = false;
       try {
         const before = core.syncDoc(store.state);
         const files = await gist.readMany(cfg.token, cfg.gistId, [file, gist.feedbackFor(slug), gist.advisorFor(slug)]);
@@ -56,10 +60,10 @@ export class Syncer {
         const merged = core.mergeDocs(remote ? core.mergeDocs(before, remote) : before, core.syncDoc(store.state));
         store.merge(merged);
         if (!remote || !core.sameDoc(merged, remote)) await gist.write(cfg.token, cfg.gistId, file, { ...core.unknownFields(raw), ...merged });
-        store.dirty = false;
         gist.saveConfig({ ...gist.loadConfig(), last: Date.now(), error: '' });
         return !core.sameDoc(merged, before);
       } catch (err) {
+        store.dirty ||= wasDirty;
         if (gist.loadConfig().token) gist.saveConfig({ ...gist.loadConfig(), error: err.message });
         if (manual) this.onError(err);
         return false;

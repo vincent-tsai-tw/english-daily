@@ -3,11 +3,11 @@
 // shared profile list and changelog, and the teacher's essay feedback and advisor reports (written
 // only by the Mac, cached here). The Store owns everything the learner writes.
 
-import * as core from './core.js?v=8942a1287a';
-import * as speech from './speech.js?v=8942a1287a';
-import * as gist from './gist.js?v=8942a1287a';
-import { getJSON } from './net.js?v=8942a1287a';
-import { readJSON, writeJSON, now, today, wkey, keyFor } from './store.js?v=8942a1287a';
+import * as core from './core.js?v=0167a0022a';
+import * as speech from './speech.js?v=0167a0022a';
+import * as gist from './gist.js?v=0167a0022a';
+import { getJSON } from './net.js?v=0167a0022a';
+import { readJSON, writeJSON, now, today, wkey, keyFor } from './store.js?v=0167a0022a';
 
 const feedbackKey = (slug) => `english-daily:feedback:${slug}`;
 const advisorKey = (slug) => `english-daily:advisor:${slug}`;

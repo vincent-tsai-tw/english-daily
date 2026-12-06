@@ -2,13 +2,13 @@
 // skill trends, level history, grammar mastery, vocabulary, essays and habits. Charts follow the
 // dataviz rules: one hue per job, no colour alone, text in text colours.
 
-import * as core from '../core.js?v=8942a1287a';
-import { store, library } from '../state.js?v=8942a1287a';
-import { today, wkey, isWeak, readJSON, writeJSON } from '../store.js?v=8942a1287a';
-import { h, svg, put, pct, shortDate, stat, WEEKDAYS } from '../dom.js?v=8942a1287a';
-import { SECTIONS } from '../sections.js?v=8942a1287a';
-import { notesCard } from '../widgets/notes.js?v=8942a1287a';
-import { weeklyTable } from '../widgets/weekly.js?v=8942a1287a';
+import * as core from '../core.js?v=0167a0022a';
+import { store, library } from '../state.js?v=0167a0022a';
+import { today, wkey, isWeak, readJSON, writeJSON } from '../store.js?v=0167a0022a';
+import { h, svg, put, pct, shortDate, stat, WEEKDAYS } from '../dom.js?v=0167a0022a';
+import { SECTIONS } from '../sections.js?v=0167a0022a';
+import { notesCard } from '../widgets/notes.js?v=0167a0022a';
+import { weeklyTable } from '../widgets/weekly.js?v=0167a0022a';
 
 function advisorCard(p, reports) {
   const dates = Object.keys(reports || {}).sort();
@@ -66,7 +66,7 @@ function calendarHeatmap(activity) {
     const d = core.addDays(start, i);
     if (d > end) { cells.push(h('span', { class: 'heat-cell future' })); continue; }
     const a = activity[d];
-    const text = `${shortDate(d)}（${WEEKDAYS[(dow(d) + 1) % 7]}）${a ? `${a.minutes ? `${a.minutes} 分鐘` : '有練習'}・${a.events} 次作答` : '沒有練習'}`;
+    const text = `${shortDate(d)}（${WEEKDAYS[(dow(d) + 1) % 7]}）${a ? `${a.minutes ? `${a.minutes} 分鐘` : '有練習'}${a.events ? `・${a.events} 次作答` : ''}` : '沒有練習'}`;
     cells.push(h('button', { type: 'button', class: `heat-cell l${heatLevel(a)}${d === end ? ' today' : ''}`, 'aria-label': text,
       onclick: (e) => { put(readout, text); e.currentTarget.parentNode.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); e.currentTarget.classList.add('sel'); } }));
   }
@@ -192,7 +192,9 @@ export async function dashboardPage(slug) {
   const doc = p.doc || {};
   const latest = p.index.find((x) => x.date <= today()) || p.index[0];
   const coach = p.index.find((x) => x.date <= today() && x.coach)?.coach;
-  const activity = core.dayActivity(doc);
+  const activity = core.practiceMinutes(doc);
+  const goal = core.goalMinutes(doc.profile);
+  const fullThisWeek = core.weekDots(doc, goal, today()).filter((d) => d.state === 'full').length;
   const days = Object.keys(activity);
   const minutes = Object.values(activity).map((a) => a.minutes).filter(Boolean);
   const results = doc.results || {};
@@ -213,7 +215,7 @@ export async function dashboardPage(slug) {
       h('span', { class: 'muted' }, '開啟跨裝置同步（貼上同一個 token）後，就能在這裡看到對方的進度。')) : null,
     advisorCard(p, p.advisor || {}),
     p.self ? notesCard() : null,
-    h('div', { class: 'stats' }, stat(`${core.streakOf(days, today())}`, '連續天數'), stat(`${days.length}`, '練習天數'),
+    h('div', { class: 'stats' }, stat(`${fullThisWeek}/7`, `本週練滿 ${goal} 分`), stat(`${days.length}`, '練習天數'),
       stat(`${completed}`, '完成的課'), stat(`${answered}`, '答題數')),
     dashSection('學習日曆', '最近 8 週，顏色越深練得越久。', calendarHeatmap(activity)),
     dashSection('各項能力', '每一課的正確率；數字是最近 3 課的平均，有 5 課以上時箭頭和更早的課比。點一列看每課的分數。', skillTrends(results)),
