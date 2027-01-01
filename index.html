@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2b8cff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="English Daily">
+<title>English Daily</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=0167a0022a">
+<script>
+// The app's code did not arrive (one module failed to download): say so and offer another try
+// instead of leaving 載入中… on screen. What did arrive is cached, so each try gets further.
+function appFailed() {
+  document.getElementById('view').innerHTML = '<div class="page"><h1 class="title">還沒連上網路</h1>'
+    + '<p class="muted">App 沒有完整載入，通常是網路剛好不穩。</p>'
+    + '<button class="btn primary" type="button" onclick="location.reload()">再試一次</button></div>';
+}
+</script>
+<script type="module" src="app.js?v=0167a0022a" onerror="appFailed()"></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#/">English Daily</a>
+    <div class="top-actions">
+      <button id="bell" class="bell" type="button" aria-label="最新更新" title="最新更新"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.8 15.7a.8.8 0 0 0 .7 1.3h13a.8.8 0 0 0 .7-1.3l-1.7-3.1V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="dot" hidden></span></button>
+      <button id="quiet" class="pill" type="button" aria-pressed="false" title="安靜模式：在外面不方便說話時開啟"></button>
+    </div>
+  </div>
+</header>
+<main id="view" class="wrap"><p class="muted">載入中…</p></main>
+<nav class="tabs" aria-label="主選單">
+  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5V20h-5.5v-5.5h-5V20H4z" fill="currentColor"/></svg>今日</a>
+  <a href="#/review" data-tab="review"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="13" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5h9.5A3 3 0 0 1 20.5 6.5V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>複習<span class="badge" id="badge" hidden></span></a>
+  <a href="#/practice" data-tab="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>練習</a>
+  <a href="#/history" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>紀錄</a>
+  <a href="#/progress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V13M12 20V5M19 20v-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>進度</a>
+  <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>設定</a>
+</nav>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
